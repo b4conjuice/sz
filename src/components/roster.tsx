@@ -2,7 +2,9 @@ import { useState } from 'react'
 import classNames from 'classnames'
 import {
   ArrowDownOnSquareIcon,
+  ArrowsRightLeftIcon,
   ArrowsUpDownIcon,
+  CheckIcon,
   Cog6ToothIcon,
   PlusIcon,
   TrashIcon,
@@ -25,7 +27,7 @@ import {
   recordTransactions,
   resizeSlots,
 } from '@/lib/use-teams'
-import type { Slot, Team as TeamType, Transaction } from '@/lib/use-teams'
+import type { NewTransaction, Slot, Team as TeamType } from '@/lib/use-teams'
 
 const toggleFilterValue = (values: string[], value: string) =>
   values.includes(value)
@@ -47,6 +49,7 @@ export function Roster({
   playerList,
   addPlayerToTeam,
   replacePlayerOnTeam,
+  tradePlayerOnTeam,
   deletePlayerByIndex,
   savePlayer,
   saveTeam,
@@ -62,6 +65,11 @@ export function Roster({
     player: Player
     replacedPlayerName: string
   }) => void
+  tradePlayerOnTeam: (args: {
+    teamIndex: number
+    player: Player
+    tradedAwayPlayerNames: string[]
+  }) => void
   deletePlayerByIndex: (args: {
     teamIndex: number
     playerIndex: number
@@ -76,8 +84,14 @@ export function Roster({
   const [isAddPlayerCommandPaletteOpen, setIsAddPlayerCommandPaletteOpen] =
     useState(false)
   const [isAddNewPlayerModalOpen, setIsAddNewPlayerModalOpen] = useState(false)
+  const [isTradePlayerCommandPaletteOpen, setIsTradePlayerCommandPaletteOpen] =
+    useState(false)
   const [movingSlotIndex, setMovingSlotIndex] = useState<number | null>(null)
   const [pendingPlayer, setPendingPlayer] = useState<Player | null>(null)
+  const [pendingTradePlayer, setPendingTradePlayer] = useState<Player | null>(
+    null
+  )
+  const [tradeAwayPlayerNames, setTradeAwayPlayerNames] = useState<string[]>([])
   const [selectedPositions, setSelectedPositions] = useState<string[]>([])
   const [selectedTeams, setSelectedTeams] = useState<string[]>([])
   const [watchlistOnly, setWatchlistOnly] = useState(false)
@@ -119,6 +133,36 @@ export function Roster({
         selectedTeams.every(selectedTeam => player.team === selectedTeam)) &&
       (!watchlistOnly || watchlistPlayerNames.has(player.name))
   )
+  const filterGroups = [
+    {
+      id: 'position',
+      label: 'position',
+      options: positions,
+      selected: selectedPositions,
+      onToggle: (position: string) => {
+        setSelectedPositions(prev => toggleFilterValue(prev, position))
+      },
+    },
+    {
+      id: 'team',
+      label: 'team',
+      options: playerTeams,
+      selected: selectedTeams,
+      onToggle: (playerTeam: string) => {
+        setSelectedTeams(prev =>
+          prev.includes(playerTeam) ? [] : [playerTeam]
+        )
+      },
+    },
+    {
+      id: 'watchlist',
+      options: watchlist.length > 0 ? ['watchlist'] : [],
+      selected: watchlistOnly ? ['watchlist'] : [],
+      onToggle: () => {
+        setWatchlistOnly(prev => !prev)
+      },
+    },
+  ]
   const { players, draft } = team
   const playerNamesOnTeam = new Set(players.map(player => player.name))
   const opponentRosters = (team.rosters ?? []).filter(
@@ -163,6 +207,24 @@ export function Roster({
     player => !irPlayerNames.has(player.name)
   ).length
   const isRosterFull = activePlayerCount >= teamRosterSize
+  const cancelTrade = () => {
+    setPendingTradePlayer(null)
+    setTradeAwayPlayerNames([])
+  }
+  const startTrade = (player: Player) => {
+    setReplacePlayer(false)
+    setPendingPlayer(null)
+    setMovingSlotIndex(null)
+    setPendingTradePlayer(player)
+    setTradeAwayPlayerNames([])
+  }
+  const toggleTradeAwayPlayer = (playerName: string) => {
+    setTradeAwayPlayerNames(prev =>
+      prev.includes(playerName)
+        ? prev.filter(name => name !== playerName)
+        : [...prev, playerName]
+    )
+  }
   const addPlayer = (player: Player) => {
     if (
       playerNamesOnTeam.has(player.name) ||
@@ -170,6 +232,7 @@ export function Roster({
     ) {
       return
     }
+    cancelTrade()
     if (isRosterFull) {
       setPendingPlayer(player)
       setReplacePlayer(true)
@@ -260,7 +323,7 @@ export function Roster({
     const isInIr = new Set(
       updatedSlots.filter(isIrSlot).map(slot => slot.player)
     )
-    const transactions: Array<Omit<Transaction, 'date'>> = []
+    const transactions: NewTransaction[] = []
     for (const player of [fromPlayer, toPlayer]) {
       if (!player) {
         continue
@@ -294,7 +357,7 @@ export function Roster({
     }
     const fromPlayer = players.find(player => player.name === fromSlot.player)
     const droppedPlayer = players.find(player => player.name === toSlot.player)
-    const transactions: Array<Omit<Transaction, 'date'>> = []
+    const transactions: NewTransaction[] = []
     if (fromPlayer && isIrSlot(fromSlot) && !isIrSlot(toSlot)) {
       transactions.push({ type: 'move-out-of-ir', players: [fromPlayer] })
     }
@@ -331,9 +394,13 @@ export function Roster({
           <div className='flex space-x-6'>
             <button
               className='text-red-700 hover:text-red-700/75 disabled:pointer-events-none disabled:opacity-25'
+              type='button'
+              disabled={pendingTradePlayer !== null}
               onClick={() => {
                 if (replacePlayer) {
                   setPendingPlayer(null)
+                } else {
+                  setMovingSlotIndex(null)
                 }
                 setReplacePlayer(!replacePlayer)
               }}
@@ -346,6 +413,8 @@ export function Roster({
             </button>
             <button
               className='text-cb-yellow hover:text-cb-yellow/75 disabled:pointer-events-none disabled:opacity-25'
+              type='button'
+              disabled={pendingTradePlayer !== null}
               onClick={() => {
                 setNewRosterSize(rosterSize)
                 setNewSlots(sizedSlots)
@@ -357,6 +426,21 @@ export function Roster({
             <button
               className='text-cb-yellow hover:text-cb-yellow/75 disabled:pointer-events-none disabled:opacity-25'
               type='button'
+              title='trade for player'
+              disabled={pendingTradePlayer !== null}
+              onClick={() => {
+                setReplacePlayer(false)
+                setPendingPlayer(null)
+                setMovingSlotIndex(null)
+                setIsTradePlayerCommandPaletteOpen(true)
+              }}
+            >
+              <ArrowsRightLeftIcon className='h-6 w-6' />
+            </button>
+            <button
+              className='text-cb-yellow hover:text-cb-yellow/75 disabled:pointer-events-none disabled:opacity-25'
+              type='button'
+              disabled={pendingTradePlayer !== null}
               onClick={() => {
                 setIsAddPlayerCommandPaletteOpen(true)
               }}
@@ -376,6 +460,44 @@ export function Roster({
           <span className='ml-auto text-sm opacity-75'>
             select player to drop
           </span>
+        </div>
+      )}
+      {!readOnly && pendingTradePlayer && (
+        <div className='bg-cb-off-blue flex flex-wrap items-center gap-2 rounded-lg px-3 py-2'>
+          <ArrowsRightLeftIcon className='text-cb-yellow h-5 w-5 shrink-0' />
+          <span className='text-cb-yellow'>{pendingTradePlayer.name}</span>
+          <span className='opacity-75'>
+            {pendingTradePlayer.position.join(', ')}
+          </span>
+          <span className='ml-auto text-sm opacity-75'>
+            {tradeAwayPlayerNames.length === 0
+              ? 'select players to trade away'
+              : `${tradeAwayPlayerNames.length} selected`}
+          </span>
+          <button
+            className='text-cb-yellow hover:text-cb-yellow/75 disabled:pointer-events-none disabled:opacity-25'
+            type='button'
+            title='confirm trade'
+            disabled={tradeAwayPlayerNames.length === 0}
+            onClick={() => {
+              tradePlayerOnTeam({
+                teamIndex,
+                player: pendingTradePlayer,
+                tradedAwayPlayerNames: tradeAwayPlayerNames,
+              })
+              cancelTrade()
+            }}
+          >
+            <CheckIcon className='h-6 w-6' />
+          </button>
+          <button
+            className='text-red-700 hover:text-red-700/75 disabled:pointer-events-none disabled:opacity-25'
+            type='button'
+            title='cancel trade'
+            onClick={cancelTrade}
+          >
+            <XMarkIcon className='h-6 w-6' />
+          </button>
         </div>
       )}
       <ul className='divide-cb-dusty-blue divide-y'>
@@ -398,6 +520,7 @@ export function Roster({
             !isIrSlot(slot) &&
             !isEmpty &&
             isPlayerEligibleForSlot(movingPlayer, slot)
+          const isTradingAway = tradeAwayPlayerNames.includes(slot.player)
           return (
             <li key={slotIndex} className='flex py-4 first:pt-0'>
               <span className='w-12 shrink-0'>{slot.label}</span>
@@ -425,7 +548,28 @@ export function Roster({
                   <TrashIcon className='h-6 w-6' />
                 </button>
               )}
-              {!readOnly && (
+              {!readOnly && pendingTradePlayer && !isEmpty && (
+                <button
+                  className={classNames(
+                    'disabled:pointer-events-none disabled:opacity-25',
+                    isTradingAway
+                      ? 'text-red-700 hover:text-red-700/75'
+                      : 'text-cb-yellow hover:text-cb-yellow/75'
+                  )}
+                  type='button'
+                  title={isTradingAway ? 'remove from trade' : 'trade away'}
+                  onClick={() => {
+                    toggleTradeAwayPlayer(slot.player)
+                  }}
+                >
+                  {isTradingAway ? (
+                    <CheckIcon className='h-6 w-6' />
+                  ) : (
+                    <ArrowsRightLeftIcon className='h-6 w-6' />
+                  )}
+                </button>
+              )}
+              {!readOnly && !pendingTradePlayer && (
                 <span className='flex items-center space-x-6'>
                   {canMoveHere && (
                     <button
@@ -662,38 +806,7 @@ export function Roster({
           <CommandPalette
             toggleIsOpenHotKey={'A'}
             placeholder='add player'
-            filterGroups={[
-              {
-                id: 'position',
-                label: 'position',
-                options: positions,
-                selected: selectedPositions,
-                onToggle: position => {
-                  setSelectedPositions(prev =>
-                    toggleFilterValue(prev, position)
-                  )
-                },
-              },
-              {
-                id: 'team',
-                label: 'team',
-                options: playerTeams,
-                selected: selectedTeams,
-                onToggle: playerTeam => {
-                  setSelectedTeams(prev =>
-                    prev.includes(playerTeam) ? [] : [playerTeam]
-                  )
-                },
-              },
-              {
-                id: 'watchlist',
-                options: watchlist.length > 0 ? ['watchlist'] : [],
-                selected: watchlistOnly ? ['watchlist'] : [],
-                onToggle: () => {
-                  setWatchlistOnly(prev => !prev)
-                },
-              },
-            ]}
+            filterGroups={filterGroups}
             commands={[
               {
                 id: 'add-new-player',
@@ -719,6 +832,25 @@ export function Roster({
             setIsOpen={setIsAddPlayerCommandPaletteOpen}
           />
           <CommandPalette
+            toggleIsOpenHotKey={'T'}
+            placeholder='trade for player'
+            filterGroups={filterGroups}
+            commands={filteredPlayerList.map((player, index) => {
+              const disabledReason = getAddPlayerDisabledReason(player)
+              return {
+                id: `trade-player-${index}`,
+                title: `trade for ${player.name} - ${player.position.join(', ')}`,
+                subtitle: disabledReason,
+                disabled: disabledReason !== undefined,
+                action: () => {
+                  startTrade(player)
+                },
+              }
+            })}
+            isOpen={isTradePlayerCommandPaletteOpen}
+            setIsOpen={setIsTradePlayerCommandPaletteOpen}
+          />
+          <CommandPalette
             toggleIsOpenHotKey={'R'}
             placeholder='drop player'
             commands={[
@@ -726,6 +858,7 @@ export function Roster({
                 id: `drop-player-${index}`,
                 title: `draft ${player.name} - ${player.position.join(', ')}`,
                 action: () => {
+                  cancelTrade()
                   deletePlayerByIndex({
                     teamIndex,
                     playerIndex: index,

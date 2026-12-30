@@ -77,6 +77,7 @@ function RouteComponent() {
     saveTeam,
     addPlayerToTeam,
     replacePlayerOnTeam,
+    tradePlayerOnTeam,
     deletePlayerByIndex,
     addPlayerToDraft,
     toggleCompleteDraft,
@@ -210,6 +211,7 @@ function RouteComponent() {
               playerList={playerList}
               addPlayerToTeam={addPlayerToTeam}
               replacePlayerOnTeam={replacePlayerOnTeam}
+              tradePlayerOnTeam={tradePlayerOnTeam}
               deletePlayerByIndex={deletePlayerByIndex}
               savePlayer={savePlayer}
               saveTeam={newTeam => {

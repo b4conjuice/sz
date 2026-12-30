@@ -71,6 +71,7 @@ function RosterDisplay({
       playerList={playerList}
       addPlayerToTeam={noop}
       replacePlayerOnTeam={noop}
+      tradePlayerOnTeam={noop}
       deletePlayerByIndex={noop}
       savePlayer={noop}
       saveTeam={noop}
