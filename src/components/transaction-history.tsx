@@ -1,13 +1,30 @@
 import { ArrowUturnLeftIcon } from '@heroicons/react/20/solid'
 
+import type { Player } from '@/lib/use-players'
 import type { Transaction } from '@/lib/use-teams'
 
 const TRANSACTION_LABELS: Record<Transaction['type'], string> = {
   add: 'add',
   'add/drop': 'add / drop',
   drop: 'drop',
+  trade: 'trade',
   'move-into-ir': 'move into ir',
   'move-out-of-ir': 'move out of ir',
+}
+
+function PlayerList({ players }: { players: Player[] }) {
+  return (
+    <>
+      {players.map(player => (
+        <span key={player.name}>
+          {player.name}
+          {player.position.length > 0 && (
+            <span className='opacity-75'> {player.position.join(', ')}</span>
+          )}
+        </span>
+      ))}
+    </>
+  )
 }
 
 const formatDate = (date: Date) =>
@@ -55,17 +72,15 @@ export function TransactionHistory({
                 {TRANSACTION_LABELS[transaction.type]}
               </span>
               <span className='flex grow flex-wrap gap-x-3'>
-                {transaction.players.map(player => (
-                  <span key={player.name}>
-                    {player.name}
-                    {player.position.length > 0 && (
-                      <span className='opacity-75'>
-                        {' '}
-                        {player.position.join(', ')}
-                      </span>
-                    )}
-                  </span>
-                ))}
+                {transaction.type === 'trade' ? (
+                  <>
+                    <PlayerList players={transaction.addedPlayers} />
+                    <span className='opacity-75'>for</span>
+                    <PlayerList players={transaction.removedPlayers} />
+                  </>
+                ) : (
+                  <PlayerList players={transaction.players} />
+                )}
               </span>
             </li>
           ))}

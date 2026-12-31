@@ -19,13 +19,26 @@ export type Slot = {
   player: string
 }
 
-export type Transaction = {
+type BaseTransaction = {
   date: Date
+}
+
+type PlayersTransaction = BaseTransaction & {
   type: 'add' | 'add/drop' | 'drop' | 'move-into-ir' | 'move-out-of-ir'
   players: Player[]
 }
 
-type NewTransaction = Omit<Transaction, 'date'> & { date?: Date }
+type TradeTransaction = BaseTransaction & {
+  type: 'trade'
+  addedPlayers: Player[]
+  removedPlayers: Player[]
+}
+
+export type Transaction = PlayersTransaction | TradeTransaction
+
+export type NewTransaction = (
+  Omit<PlayersTransaction, 'date'> | Omit<TradeTransaction, 'date'>
+) & { date?: Date }
 
 export type Team = {
   name: string
@@ -133,6 +146,16 @@ export const undoTransaction = (team: Team, transaction: Transaction): Team => {
       return transaction.players.reduce(movePlayerOutOfIr, team)
     case 'move-out-of-ir':
       return transaction.players.reduce(movePlayerIntoIr, team)
+    case 'trade': {
+      const withoutAddedPlayers = removePlayersFromRoster(
+        team,
+        transaction.addedPlayers
+      )
+      return addPlayersBackToRoster(
+        withoutAddedPlayers,
+        transaction.removedPlayers
+      )
+    }
   }
 }
 
@@ -525,6 +548,50 @@ export function useTeams() {
       return newTeams
     })
   }
+  const tradePlayerOnTeam = ({
+    teamIndex,
+    player,
+    tradedAwayPlayerNames,
+  }: {
+    teamIndex: number
+    player: Player
+    tradedAwayPlayerNames: string[]
+  }) => {
+    setTeams(prev => {
+      const newTeams = [...prev]
+      const team = newTeams[teamIndex]
+      const tradedAwayPlayerNameSet = new Set(tradedAwayPlayerNames)
+      if (
+        tradedAwayPlayerNameSet.size === 0 ||
+        tradedAwayPlayerNameSet.size !== tradedAwayPlayerNames.length ||
+        tradedAwayPlayerNames.some(
+          playerName => !team.players.some(p => p.name === playerName)
+        ) ||
+        team.players.some(currentPlayer => currentPlayer.name === player.name)
+      ) {
+        return prev
+      }
+      const tradedAwayPlayers = team.players.filter(currentPlayer =>
+        tradedAwayPlayerNameSet.has(currentPlayer.name)
+      )
+      const teamWithoutTradedAwayPlayers = removePlayersFromRoster(
+        team,
+        tradedAwayPlayers
+      )
+      const teamWithPlayer = addPlayersBackToRoster(
+        teamWithoutTradedAwayPlayers,
+        [player]
+      )
+      newTeams[teamIndex] = recordTransactions(teamWithPlayer, [
+        {
+          type: 'trade',
+          addedPlayers: [player],
+          removedPlayers: tradedAwayPlayers,
+        },
+      ])
+      return newTeams
+    })
+  }
   const deletePlayerByIndex = ({
     teamIndex,
     playerIndex,
@@ -649,6 +716,7 @@ export function useTeams() {
     deleteTeamByIndex,
     addPlayerToTeam,
     replacePlayerOnTeam,
+    tradePlayerOnTeam,
     deletePlayerByIndex,
     addPlayerToDraft,
     deletePlayerFromDraftByIndex,
