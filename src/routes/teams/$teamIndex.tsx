@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import {
   ArrowDownOnSquareIcon,
   ArrowUpTrayIcon,
+  DocumentDuplicateIcon,
   PencilSquareIcon,
   TableCellsIcon,
   TrophyIcon,
@@ -75,6 +76,7 @@ function RouteComponent() {
   const {
     teams,
     saveTeam,
+    cloneTeamByIndex,
     addPlayerToTeam,
     replacePlayerOnTeam,
     tradePlayerOnTeam,
@@ -113,6 +115,22 @@ function RouteComponent() {
             }}
           >
             <PencilSquareIcon className='h-6 w-6' />
+          </button>
+          <button
+            className='text-cb-yellow hover:text-cb-yellow/75 disabled:pointer-events-none disabled:opacity-25'
+            type='button'
+            title='clone team'
+            onClick={() => {
+              const clonedIndex = cloneTeamByIndex(teamIndex)
+              if (clonedIndex !== undefined) {
+                navigate({
+                  to: '/teams/$teamIndex',
+                  params: { teamIndex: String(clonedIndex) },
+                })
+              }
+            }}
+          >
+            <DocumentDuplicateIcon className='h-6 w-6' />
           </button>
         </h2>
         {tab === 'draft' ? (
