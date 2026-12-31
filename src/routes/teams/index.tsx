@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import {
   ArrowDownOnSquareIcon,
+  DocumentDuplicateIcon,
   PlusIcon,
   StarIcon,
   TrashIcon,
@@ -26,13 +27,14 @@ function RouteComponent() {
   const navigate = useNavigate()
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false)
   const [isAddTeamModalOpen, setIsAddTeamModalOpen] = useState(false)
-  const { teams, saveTeam, deleteTeamByIndex } = useTeams()
+  const { teams, saveTeam, cloneTeamByIndex, deleteTeamByIndex } = useTeams()
   const { isFavoriteTeam, toggleFavoriteTeam } = useFavoriteTeams()
   const sortedTeams = teams
     .map((team, index) => ({ team, index }))
     .sort(
       (a, b) =>
-        Number(isFavoriteTeam(b.team.name)) - Number(isFavoriteTeam(a.team.name))
+        Number(isFavoriteTeam(b.team.name)) -
+        Number(isFavoriteTeam(a.team.name))
     )
   const [newTeamName, setNewTeamName] = useState('')
   const [teamToBeDeletedIndex, setTeamToBeDeletedIndex] = useState<
@@ -80,6 +82,15 @@ function RouteComponent() {
                   }}
                 >
                   <StarIcon className='h-6 w-6' />
+                </button>
+                <button
+                  className='text-cb-yellow hover:text-cb-yellow/75'
+                  title='clone team'
+                  onClick={() => {
+                    cloneTeamByIndex(index)
+                  }}
+                >
+                  <DocumentDuplicateIcon className='h-6 w-6' />
                 </button>
                 <button
                   className='text-red-700 hover:text-red-700/75 disabled:pointer-events-none disabled:opacity-25'

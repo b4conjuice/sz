@@ -452,6 +452,18 @@ export const replacePlayerInSlots = (
 
 const defaultTeams: Team[] = []
 
+const getClonedTeamName = (name: string, existingNames: string[]): string => {
+  const baseName = `${name} copy`
+  if (!existingNames.includes(baseName)) {
+    return baseName
+  }
+  let suffix = 2
+  while (existingNames.includes(`${baseName} ${suffix}`)) {
+    suffix += 1
+  }
+  return `${baseName} ${suffix}`
+}
+
 const TEAMS_LOCAL_STORAGE_KEY = 'sz-teams'
 
 export function getTeams(): Team[] {
@@ -487,6 +499,19 @@ export function useTeams() {
         return newTeams
       }
     })
+  }
+  const cloneTeamByIndex = (index: number): number | undefined => {
+    const source = teams.at(index)
+    if (!source) {
+      return undefined
+    }
+    const clonedTeam = structuredClone(source)
+    clonedTeam.name = getClonedTeamName(
+      source.name,
+      teams.map(team => team.name)
+    )
+    setTeams(prev => [...prev, clonedTeam])
+    return teams.length
   }
   const deleteTeamByIndex = (index: number) => {
     setTeams(prev => {
@@ -713,6 +738,7 @@ export function useTeams() {
     teams,
     overwriteTeams,
     saveTeam,
+    cloneTeamByIndex,
     deleteTeamByIndex,
     addPlayerToTeam,
     replacePlayerOnTeam,
