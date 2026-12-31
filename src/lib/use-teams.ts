@@ -96,6 +96,34 @@ const addPlayersBackToRoster = (team: Team, players: Player[]): Team => {
   }
 }
 
+const addPlayerToRoster = (team: Team, player: Player): Team => {
+  const slots = team.slots ?? DEFAULT_SLOTS
+  const eligibleEmptySlotIndex = slots.findIndex(
+    slot =>
+      !isIrSlot(slot) &&
+      slot.player === EMPTY_SLOT_PLAYER &&
+      slot.eligiblePositions.some(position =>
+        player.position.includes(position)
+      )
+  )
+  const emptySlotIndex =
+    eligibleEmptySlotIndex > -1
+      ? eligibleEmptySlotIndex
+      : slots.findIndex(
+          slot => !isIrSlot(slot) && slot.player === EMPTY_SLOT_PLAYER
+        )
+  return {
+    ...team,
+    players: [...team.players, player],
+    slots:
+      emptySlotIndex > -1
+        ? slots.map((slot, index) =>
+            index === emptySlotIndex ? { ...slot, player: player.name } : slot
+          )
+        : [...slots, { ...createEmptySlot('B'), player: player.name }],
+  }
+}
+
 const movePlayerOutOfIr = (team: Team, player: Player): Team => {
   const slots = clearPlayersFromSlots(
     team.slots ?? DEFAULT_SLOTS,
@@ -599,13 +627,33 @@ export function useTeams() {
       const tradedAwayPlayers = team.players.filter(currentPlayer =>
         tradedAwayPlayerNameSet.has(currentPlayer.name)
       )
+      const draftRosterSize = team.draft?.complete
+        ? team.draft.players.length
+        : null
+      const sizedSlots =
+        draftRosterSize === null
+          ? (team.slots ?? DEFAULT_SLOTS)
+          : resizeSlots(team.slots ?? DEFAULT_SLOTS, draftRosterSize)
+      const irPlayerNames = new Set(
+        sizedSlots.filter(isIrSlot).map(slot => slot.player)
+      )
+      const activePlayerCount = team.players.filter(
+        currentPlayer => !irPlayerNames.has(currentPlayer.name)
+      ).length
+      const tradedAwayActivePlayerCount = tradedAwayPlayers.filter(
+        tradedAwayPlayer => !irPlayerNames.has(tradedAwayPlayer.name)
+      ).length
+      const rosterSize = getRosterSize(sizedSlots)
+      if (activePlayerCount - tradedAwayActivePlayerCount + 1 > rosterSize) {
+        return prev
+      }
       const teamWithoutTradedAwayPlayers = removePlayersFromRoster(
         team,
         tradedAwayPlayers
       )
-      const teamWithPlayer = addPlayersBackToRoster(
+      const teamWithPlayer = addPlayerToRoster(
         teamWithoutTradedAwayPlayers,
-        [player]
+        player
       )
       newTeams[teamIndex] = recordTransactions(teamWithPlayer, [
         {

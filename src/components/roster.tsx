@@ -183,6 +183,8 @@ export function Roster({
     }
     return undefined
   }
+  const getTradePlayerDisabledReason = (player: Player) =>
+    playerNamesOnTeam.has(player.name) ? 'already on roster' : undefined
   const slots = team.slots ?? DEFAULT_SLOTS
   const draftRosterSize = draft?.complete ? draft.players.length : null
   const sizedSlots =
@@ -207,6 +209,16 @@ export function Roster({
     player => !irPlayerNames.has(player.name)
   ).length
   const isRosterFull = activePlayerCount >= teamRosterSize
+  const tradedAwayActivePlayerCount = tradeAwayPlayerNames.filter(
+    playerName => !irPlayerNames.has(playerName)
+  ).length
+  const tradeFitsRoster =
+    activePlayerCount - tradedAwayActivePlayerCount + 1 <= teamRosterSize
+  const tradeHint = !tradeFitsRoster
+    ? 'trade away an active player to make room'
+    : tradeAwayPlayerNames.length === 0
+      ? 'select players to trade away'
+      : `${tradeAwayPlayerNames.length} selected`
   const cancelTrade = () => {
     setPendingTradePlayer(null)
     setTradeAwayPlayerNames([])
@@ -469,16 +481,14 @@ export function Roster({
           <span className='opacity-75'>
             {pendingTradePlayer.position.join(', ')}
           </span>
-          <span className='ml-auto text-sm opacity-75'>
-            {tradeAwayPlayerNames.length === 0
-              ? 'select players to trade away'
-              : `${tradeAwayPlayerNames.length} selected`}
+          <span className='ml-auto text-sm opacity-75' aria-live='polite'>
+            {tradeHint}
           </span>
           <button
             className='text-cb-yellow hover:text-cb-yellow/75 disabled:pointer-events-none disabled:opacity-25'
             type='button'
             title='confirm trade'
-            disabled={tradeAwayPlayerNames.length === 0}
+            disabled={tradeAwayPlayerNames.length === 0 || !tradeFitsRoster}
             onClick={() => {
               tradePlayerOnTeam({
                 teamIndex,
@@ -558,6 +568,7 @@ export function Roster({
                   )}
                   type='button'
                   title={isTradingAway ? 'remove from trade' : 'trade away'}
+                  aria-pressed={isTradingAway}
                   onClick={() => {
                     toggleTradeAwayPlayer(slot.player)
                   }}
@@ -836,7 +847,7 @@ export function Roster({
             placeholder='trade for player'
             filterGroups={filterGroups}
             commands={filteredPlayerList.map((player, index) => {
-              const disabledReason = getAddPlayerDisabledReason(player)
+              const disabledReason = getTradePlayerDisabledReason(player)
               return {
                 id: `trade-player-${index}`,
                 title: `trade for ${player.name} - ${player.position.join(', ')}`,
